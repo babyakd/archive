@@ -31,7 +31,19 @@ class Archive extends IterableBase<ArchiveFile> {
   }
 
   void modifyAtIndex(int index, ArchiveFile file) {
-    _files[index] = file; // Modify the underlying list
+    final oldName = _files[index].name;
+    _files[index] = file;
+    if (_fileMap.length != _files.length || _fileMap[oldName] != index) {
+      // A duplicate or in-place rename can hide the previous name.
+      // Restore missing names without changing other entries' lookups.
+      _fileMap.removeWhere((_, i) => i == index);
+      for (var i = _files.length - 1; i >= 0; i--) {
+        _fileMap[_files[i].name] ??= i;
+      }
+    } else {
+      _fileMap.remove(oldName);
+    }
+    _fileMap[file.name] = index;
   }
 
   /// Alias for [add] for backwards compatibility.
@@ -86,9 +98,7 @@ class Archive extends IterableBase<ArchiveFile> {
     if (index < 0 || index >= _files.length) {
       return;
     }
-    _fileMap.remove(_files[index].name);
-    _files[index] = file;
-    _fileMap[file.name] = index;
+    modifyAtIndex(index, file);
   }
 
   /// Find a file with the given [name] in the archive. If the file isn't found,

@@ -33,6 +33,62 @@ void main() {
       expect(archive[3].getContent()!.readByte(), 4);
     });
 
+    test('modifyAtIndex replaces the name used by add and removeFile', () {
+      final original = ArchiveFile.string('old.txt', 'old');
+      final archive = Archive()..add(original);
+      final replacement = ArchiveFile.string('new.txt', 'new');
+      archive.modifyAtIndex(0, replacement);
+
+      expect(archive.find('old.txt'), isNull);
+      expect(archive.find('new.txt'), same(replacement));
+
+      final updated = ArchiveFile.string('new.txt', 'updated');
+      archive.add(updated);
+      expect(archive.single, same(updated));
+      archive.removeFile(updated);
+      expect(archive, isEmpty);
+    });
+
+    test('modifyAtIndex updates an entry renamed in place', () {
+      final entry = ArchiveFile.string('old.txt', 'text');
+      final archive = Archive()..add(entry);
+      archive.modifyAtIndex(0, entry..name = 'new.txt');
+
+      expect(archive.find('old.txt'), isNull);
+      expect(archive.find('new.txt'), same(entry));
+    });
+
+    test('modifyAtIndex restores lookup after a temporary name collision', () {
+      final other = ArchiveFile.string('b', 'other');
+      final archive = Archive()
+        ..add(ArchiveFile.string('a', 'first'))
+        ..add(other);
+      archive.modifyAtIndex(0, ArchiveFile.string('b', 'temporary'));
+      archive.modifyAtIndex(0, ArchiveFile.string('c', 'final'));
+
+      expect(archive.find('b'), same(other));
+      final updated = ArchiveFile.string('b', 'updated');
+      archive.add(updated);
+      expect(archive.length, 2);
+      expect(archive[1], same(updated));
+    });
+
+    test('indexed assignment tracks an in-place name collision', () {
+      final first = ArchiveFile.string('a', 'first');
+      final other = ArchiveFile.string('b', 'other');
+      final archive = Archive()
+        ..add(first)
+        ..add(other)
+        ..add(ArchiveFile.string('d', 'unrelated'));
+
+      archive[0] = first..name = 'b';
+      expect(archive.find('b'), same(first));
+      archive[2] = ArchiveFile.string('e', 'changed');
+      expect(archive.find('b'), same(first));
+      archive[0] = first..name = 'c';
+      expect(archive.find('b'), same(other));
+    });
+
     test('clear', () {
       final archive = Archive();
       archive.addFile(ArchiveFile.bytes("a", Uint8List.fromList([0])));
