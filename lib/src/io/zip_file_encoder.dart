@@ -5,6 +5,7 @@ import 'package:path/path.dart' as path;
 import '../archive/archive_file.dart';
 import '../archive/compression_type.dart';
 import '../codecs/zip_encoder.dart';
+import '../util/_file_handle_io.dart';
 import '../util/input_file_stream.dart';
 import '../util/output_file_stream.dart';
 import 'zip_file_progress.dart';
@@ -225,7 +226,8 @@ class ZipFileEncoder {
   }
 
   void addFileSync(File file, [String? filename, int? level]) {
-    final fileStream = InputFileStream(file.path);
+    final fileStream =
+        InputFileStream.withFileHandle(FileHandle.fromFile(file));
     try {
       filename ??= path.basename(file.path);
       filename = path.posix.fromUri(path.toUri(filename));
@@ -244,7 +246,8 @@ class ZipFileEncoder {
   }
 
   Future<void> addFile(File file, [String? filename, int? level]) async {
-    final fileStream = InputFileStream(file.path);
+    final fileStream =
+        InputFileStream.withFileHandle(FileHandle.fromFile(file));
     try {
       filename ??= path.basename(file.path);
       filename = path.posix.fromUri(path.toUri(filename));

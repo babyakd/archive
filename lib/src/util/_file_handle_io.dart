@@ -6,11 +6,18 @@ import 'file_access.dart';
 
 class FileHandle extends AbstractFileHandle {
   final String _path;
+  final File? _source;
   RandomAccessFile? _file;
   int _position;
   int _length;
 
-  FileHandle(this._path, {FileAccess mode = FileAccess.read})
+  FileHandle(String path, {FileAccess mode = FileAccess.read})
+      : this._(path, null, mode);
+
+  /// Reads from [file] using its own file system, even when reopened.
+  FileHandle.fromFile(File file) : this._(file.path, file, FileAccess.read);
+
+  FileHandle._(this._path, this._source, FileAccess mode)
       : _position = 0,
         _length = 0,
         super() {
@@ -28,7 +35,7 @@ class FileHandle extends AbstractFileHandle {
       return false;
     }
     final fileMode = mode == FileAccess.read ? FileMode.read : FileMode.write;
-    final fp = File(path);
+    final fp = _source ?? File(path);
     if (mode == FileAccess.write) {
       fp.createSync(recursive: true);
     }

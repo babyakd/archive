@@ -4,6 +4,7 @@ library;
 import 'dart:io';
 
 import 'package:archive/archive_io.dart';
+import 'package:file/memory.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -23,6 +24,32 @@ int _openDescriptorsFor(String filePath) {
 }
 
 void main() {
+  for (final sync in [false, true]) {
+    test('addFile${sync ? 'Sync' : ''} reads from the supplied in-memory file',
+        () async {
+      final dir = Directory.systemTemp.createTempSync('archive-zip-memory-');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = MemoryFileSystem().file('input.txt')
+        ..writeAsStringSync('from memory');
+      final output = File(p.join(dir.path, 'out.zip'));
+      final encoder = ZipFileEncoder()..create(output.path);
+      try {
+        if (sync) {
+          encoder.addFileSync(file);
+        } else {
+          await encoder.addFile(file);
+        }
+      } finally {
+        await encoder.close();
+      }
+
+      final archive =
+          ZipDecoder().decodeBytes(output.readAsBytesSync(), verify: true);
+      expect(
+          archive.findFile('input.txt')?.readBytes(), 'from memory'.codeUnits);
+    });
+  }
+
   test('a rejected file entry does not keep an input handle open', () {
     final linux = Platform.isLinux && Directory('/proc/self/fd').existsSync();
     if (!linux && !Platform.isWindows) {
